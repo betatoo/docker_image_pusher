@@ -23,24 +23,25 @@ jobs:
         echo "Before freeing up disk space"
         echo "=============================================================================="
         df -hT
+        echo "镜像实际存储位置(containerd image store 时镜像层在 /var/lib/containerd)："
+        docker info --format 'Driver: {{.Driver}} | {{.DriverStatus}} | Root Dir: {{.DockerRootDir}}'
         echo "=============================================================================="
 
-    # 增加可用磁盘空间
+    # 注意：新版 ubuntu-latest runner 默认启用 containerd image store，
+    # 镜像层会写到 /var/lib/containerd（在根分区上），而 /var/lib/docker 只剩卷等元数据。
+    # 因此这里直接清理根分区上的大目录来腾空间，而不是把大分区挂到 /var/lib/docker。
     - name: Maximize build space
-      uses: easimon/maximize-build-space@master
-      with:
-
-        root-reserve-mb: 2048
-        swap-size-mb: 128
-        remove-dotnet: 'true'
-        remove-haskell: 'true'
-        # 如果空间还是不够用，可以把以下开启，清理出更多空间
-        # remove-android: 'true'
-        # remove-codeql: 'true'
-        build-mount-path: '/var/lib/docker/'
-
-    - name: Restart docker
-      run: sudo service docker restart
+      run: |
+        sudo rm -rf /usr/share/dotnet \
+                    /usr/local/lib/android \
+                    /opt/ghc \
+                    /usr/local/.ghcup \
+                    /opt/hostedtoolcache/CodeQL \
+                    /usr/local/share/boost \
+                    /usr/share/swift || true
+        sudo docker system prune -af || true
+        # 确认清理后根分区（镜像层真正落盘的位置）的可用空间
+        df -hT / /var/lib/containerd 2>/dev/null || df -hT /
 
     - name: Free up disk space complete
       run: |
@@ -52,9 +53,8 @@ jobs:
     - name: Checkout Code
       uses: actions/checkout@v4
 
-    - name: Docker Setup Buildx
-      uses: docker/setup-buildx-action@v3
-
+    # 本工作流只做 pull / tag / push，不需要 buildx（buildkit）容器，
+    # 去掉 setup-buildx-action 可避免拉取 moby/buildkit 镜像时把磁盘写满。
     - name: Build and push image Aliyun
       run: |
         docker login -u $ALIYUN_REGISTRY_USER -p $ALIYUN_REGISTRY_PASSWORD $ALIYUN_REGISTRY
