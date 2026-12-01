@@ -61,4 +61,6 @@
 #--platform=linux/arm64 onlyoffice/documentserver:9.0.4.1
 #--platform=linux/amd64 onlyoffice/documentserver:9.3.1.2
 #--platform=linux/arm64 onlyoffice/documentserver:9.3.1.2
---platform=linux/arm64 diegosouzapw/omniroute:3.8.46
+#--platform=linux/arm64 diegosouzapw/omniroute:3.8.46
+--platform=linux/arm64 rustfs/rustfs:1.0.7
+--platform=linux/amd64 rustfs/rustfs:1.0.7
